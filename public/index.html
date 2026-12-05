@@ -258,6 +258,10 @@ async function load() {
   const dot = document.getElementById('conn-dot'), txt = document.getElementById('conn-text');
   try {
     let res = await fetch('/api/data');
+    const apiBase = location.hostname.endsWith('github.io')
+      ? 'https://sonesta-hotel.vercel.app'
+      : '';
+    res = await fetch(apiBase + '/api/data');
     if (!res.ok) {
       if (location.hostname.endsWith('github.io')) {
         res = await fetch('./data.json');
