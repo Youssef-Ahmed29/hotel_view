@@ -257,9 +257,16 @@ const isCancelled = r => /cancel/i.test(r.status || '');
 async function load() {
   const dot = document.getElementById('conn-dot'), txt = document.getElementById('conn-text');
   try {
-    const res = await fetch('/api/data');
+    const localDataUrl = '/api/data';
+    const staticDataUrl = './data.json';
+    let res;
+    if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
+      res = await fetch(localDataUrl);
+    } else {
+      res = await fetch(staticDataUrl);
+    }
+    if (!res.ok) throw new Error('Data snapshot is unavailable');
     const json = await res.json();
-    if (!res.ok) throw new Error(json.error || res.statusText);
     DATA = json;
     for (const k of ['Hotel', 'rooms', 'reservations', 'guests', 'staff', 'reviews']) DATA[k] = DATA[k] || [];
     dot.className = 'dot ok'; txt.textContent = 'Live · SonestaDB · ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
