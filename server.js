@@ -8,14 +8,23 @@ const DB_NAME = process.env.DB_NAME || 'SonestaDB';
 const PORT = process.env.PORT || 3000;
 const COLLECTIONS = ['Hotel', 'rooms', 'reservations', 'guests', 'staff', 'reviews'];
 
+if (!uri) throw new Error('MONGODB_URI is not configured');
+
 const client = new MongoClient(uri, { serverSelectionTimeoutMS: 15000 });
+let connectionPromise;
+
+async function connectDatabase() {
+  if (!connectionPromise) connectionPromise = client.connect();
+  await connectionPromise;
+  return client.db(DB_NAME);
+}
+
 const app = express();
 app.use(express.static(path.join(__dirname, 'public')));
 
-// Everything in one call: the dataset is small, so the UI joins it client-side.
 app.get('/api/data', async (req, res) => {
   try {
-    const db = client.db(DB_NAME);
+    const db = await connectDatabase();
     const entries = await Promise.all(
       COLLECTIONS.map(async c => [c, await db.collection(c).find().toArray()])
     );
@@ -26,14 +35,22 @@ app.get('/api/data', async (req, res) => {
 });
 
 app.get('/api/:collection', async (req, res) => {
-  if (!COLLECTIONS.includes(req.params.collection)) return res.status(404).json({ error: 'Unknown collection' });
+  if (!COLLECTIONS.includes(req.params.collection)) {
+    return res.status(404).json({ error: 'Unknown collection' });
+  }
   try {
-    res.json(await client.db(DB_NAME).collection(req.params.collection).find().toArray());
+    const db = await connectDatabase();
+    res.json(await db.collection(req.params.collection).find().toArray());
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
-client.connect()
-  .then(() => app.listen(PORT, () => console.log(`Sonesta dashboard running at http://localhost:${PORT}`)))
-  .catch(err => { console.error('MongoDB connection failed:', err.message); process.exit(1); });
+if (require.main === module) {
+  connectDatabase()
+    .then(() => app.listen(PORT, () => console.log(`Sonesta dashboard running at http://localhost:${PORT}`)))
+    .catch(err => { console.error('MongoDB connection failed:', err.message); process.exit(1); });
+}
+
+module.exports = app;
+module.exports.connectDatabase = connectDatabase;

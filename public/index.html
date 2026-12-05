@@ -90,7 +90,7 @@
   .b-green { background: var(--green-bg); color: var(--green); }
   .b-blue { background: var(--blue-bg); color: var(--blue); }
   .b-amber { background: var(--amber-bg); color: var(--amber); }
-  .b-red { background: var(--red-bg); color: var(--red); }
+  .b-red { background: var(--red-bg); color: var,--red); }
   .b-grey { background: var(--grey-bg); color: var(--grey); }
   .b-gold { background: var(--gold-soft); color: #8a6a37; }
   .chip { display: inline-block; padding: 4px 10px; border-radius: 8px; background: var(--cream); border: 1px solid var(--line); font-size: 12px; margin: 0 6px 6px 0; text-transform: capitalize; }
@@ -257,13 +257,14 @@ const isCancelled = r => /cancel/i.test(r.status || '');
 async function load() {
   const dot = document.getElementById('conn-dot'), txt = document.getElementById('conn-text');
   try {
-    const localDataUrl = '/api/data';
-    const staticDataUrl = './data.json';
-    let res;
-    if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
-      res = await fetch(localDataUrl);
-    } else {
-      res = await fetch(staticDataUrl);
+    let res = await fetch('/api/data');
+    if (!res.ok) {
+      if (location.hostname.endsWith('github.io')) {
+        res = await fetch('./data.json');
+      } else {
+        const json = await res.json().catch(() => ({}));
+        throw new Error(json.error || `API request failed (${res.status})`);
+      }
     }
     if (!res.ok) throw new Error('Data snapshot is unavailable');
     const json = await res.json();
